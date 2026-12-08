@@ -1,0 +1,31 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $r = Invoke-ScriptAnalyzer ./install.ps1 -Severity Error,Warning -ExcludeRule PSAvoidUsingWriteHost
+          $r | Format-Table
+          if ($r) { exit 1 }
+      - name: Install, verify, uninstall (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $wt = "$env:LOCALAPPDATA\Microsoft\WindowsApps\wt.exe"
+          if (-not (Test-Path $wt)) { New-Item -Force -ItemType File $wt | Out-Null }
+          ./install.ps1
+          foreach ($t in 'Directory','Directory\Background','Drive') {
+            $k = "HKCU:\Software\Classes\$t\shell\ClaudeGrid"
+            $cmd = (Get-ItemProperty "$k\command").'(default)'
+            Write-Host "$t => $cmd"
+            if ($cmd -notmatch 'wt\.exe" -w new --maximized -d "%V\." cmd /k claude ; sp -V') { throw "bad command for $t" }
+            if (-not (Test-Path (Get-ItemProperty $k).Icon)) { throw 'icon missing' }
+          }
+          ./install.ps1 -Uninstall
+          if (Test-Path 'HKCU:\Software\Classes\Directory\shell\ClaudeGrid') { throw 'not removed' }
+          if (Test-Path "$env:LOCALAPPDATA\ClaudeGrid") { throw 'files not removed' }
