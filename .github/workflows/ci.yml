@@ -19,13 +19,21 @@ jobs:
           $wt = "$env:LOCALAPPDATA\Microsoft\WindowsApps\wt.exe"
           if (-not (Test-Path $wt)) { New-Item -Force -ItemType File $wt | Out-Null }
           ./install.ps1
+          $js = "$env:LOCALAPPDATA\ClaudeGrid\grid.js"
           foreach ($t in 'Directory','Directory\Background','Drive') {
             $k = "HKCU:\Software\Classes\$t\shell\ClaudeGrid"
             $cmd = (Get-ItemProperty "$k\command").'(default)'
             Write-Host "$t => $cmd"
-            if ($cmd -notmatch 'wt\.exe" -w new --maximized -d "%V\." cmd /k claude ; sp -V') { throw "bad command for $t" }
+            if ($cmd -notmatch '^"[^"]*\\wscript\.exe" "[^"]*\\ClaudeGrid\\grid\.js" "%V\."$') { throw "bad command for $t" }
             if (-not (Test-Path (Get-ItemProperty $k).Icon)) { throw 'icon missing' }
           }
+          $src = Get-Content $js -Raw
+          Write-Host $src
+          foreach ($p in 'wt\.exe", CMD = "claude", MAX = true;', '"--maximized "', '"sp -V"', '"mf right ; sp -H"', '"mf left ; sp -H"', '"mf left ; mf up"') {
+            if ($src -notmatch $p) { throw "grid.js missing: $p" }
+          }
+          ./install.ps1 -Windowed -Command 'claude --continue'
+          if ((Get-Content $js -Raw) -notmatch 'CMD = "claude --continue", MAX = false;') { throw 'options not applied' }
           ./install.ps1 -Uninstall
           if (Test-Path 'HKCU:\Software\Classes\Directory\shell\ClaudeGrid') { throw 'not removed' }
           if (Test-Path "$env:LOCALAPPDATA\ClaudeGrid") { throw 'files not removed' }

@@ -16,7 +16,7 @@ irm https://raw.githubusercontent.com/T-Ev/claude-grid/main/install.ps1 | iex
 
 That's it. Right-click a folder, a drive, or the empty space inside a folder and choose **Open Claude Grid**.
 
-> On Windows 11 the entry is under **Show more options** (or press <kbd>Shift</kbd>+<kbd>F10</kbd>). Press <kbd>G</kbd> once the menu is open to launch it without the mouse.
+> On Windows 11 the entry is under **Show more options** (or press <kbd>Shift</kbd>+<kbd>F10</kbd>). With the menu open, press <kbd>G</kbd> to select it (press it again if another entry such as **Give access to** shares the letter), then <kbd>Enter</kbd>.
 
 ## What it does
 
@@ -65,7 +65,11 @@ Or double-click `uninstall.cmd` from a downloaded copy.
 
 ## How it works
 
-The installer adds one menu entry per user (under `HKCU\Software\Classes`) and writes a single icon to `%LOCALAPPDATA%\ClaudeGrid`. It needs no admin rights, installs no service, and runs nothing in the background. Clicking the entry launches `wt.exe` directly, with no launcher script in between, so the grid opens as fast as Windows Terminal starts.
+The installer adds one menu entry per user (under `HKCU\Software\Classes`) and writes an icon and a small launcher script, `grid.js`, to `%LOCALAPPDATA%\ClaudeGrid`. It needs no admin rights, installs no service, and runs nothing in the background.
+
+Clicking the entry runs `grid.js` with `wscript.exe`, the Windows Script Host GUI runner, so no console window flashes. The script opens one Windows Terminal window with a single pane, waits for it to settle, then adds the other three panes with separate `wt` calls. The grid is complete about two seconds after the click.
+
+Why not one `wt` command line? From Explorer, Windows Terminal runs the split actions while the new window is still appearing. A pane that appears under the mouse cursor grabs focus, so later splits land in the wrong pane and you get a 3+1 layout instead of 2×2. If a Terminal window is already open, `--maximized` plus the splits can also hang the whole Terminal process. Adding the splits after the window exists avoids both problems.
 
 ## License
 
